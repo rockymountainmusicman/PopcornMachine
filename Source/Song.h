@@ -58,7 +58,7 @@ struct Song
 
     bool write (juce::OutputStream& out) const
     {
-        constexpr int ticks = 960; struct Item { juce::int64 at; int order; juce::MidiMessage message; };
+        static constexpr int ticks = 960; struct Item { juce::int64 at; int order; juce::MidiMessage message; };
         juce::MidiFile file; file.setTicksPerQuarterNote (ticks); auto tick = [] (double beat) { return (juce::int64) std::llround (juce::jmax (0.0, beat) * ticks); };
         for (int t = 0; t < tracks; ++t)
         {
