@@ -199,7 +199,7 @@ PopcornEditor::PopcornEditor (PopcornProcessor& p) : AudioProcessorEditor (&p), 
     player.setTooltip ("The player piano plays the song on whatever you have set up. Turn the knobs while it plays. It comes with Beethoven's Moonlight Sonata");
     midiFile.setTooltip ("The song's paper roll: open a MIDI file, change its notes and save it. You can also drop a MIDI file on the window");
     midiFile.onClick = [this] { showSong (! roll.isVisible()); }; content.addAndMakeVisible (midiFile);
-    roll.onClose = [this] { showSong (false); }; roll.onHeight = [this] { showSong (true, ! rollTall); }; content.addChildComponent (roll);
+    space.onPress = [this] { return roll.spaceBar(); }; roll.onClose = [this] { showSong (false); }; roll.onHeight = [this] { showSong (true, ! rollTall); }; content.addChildComponent (roll);
     player.setClickingTogglesState (false); player.onClick = [this] { processor.playRoll (! processor.isRollPlaying()); step (0); }; content.addAndMakeVisible (player);
 
     auto percent = [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; };
@@ -296,6 +296,8 @@ void PopcornEditor::paintBack (juce::Graphics& g)
     g.setFont (Fonts::of (fonts.title, 16)); g.drawText ("Umberfield", 994, 719, 100, 20, juce::Justification::centred, false); g.setFont (Fonts::of (fonts.caps, 13)); g.drawText ("Audio", 994, 736, 100, 16, juce::Justification::centred, false);
 }
 
+bool PopcornEditor::keyPressed (const juce::KeyPress& k) { return roll.isVisible() && ! roll.ours() && k.isKeyCode (juce::KeyPress::spaceKey) && roll.spaceBar(); }        // in a DAW, also while the keyboard has the keys
+void PopcornEditor::parentHierarchyChanged() { AudioProcessorEditor::parentHierarchyChanged(); space.watch (roll.ours() && getParentComponent() != nullptr ? getTopLevelComponent() : nullptr); }
 void PopcornEditor::showSong (bool shown, bool tall)
 {
     rollTall = tall; roll.setTall (tall); roll.setBounds (14, 82, baseW - 28, tall ? 546 : 272); roll.setVisible (shown); if (shown) { roll.toFront (false); roll.move(); }
