@@ -1,0 +1,35 @@
+# The Popcorn Machine
+
+A granular keyboard synthesizer without a single sample. Every sound is made of small grains, worked out from how each instrument makes its
+wave: a tine in front of a pickup, or a reed beside a charged plate. A keyboard takes a fraction of a second to work out, so there is nothing
+to wait for. By Umberfield Audio. VST3 and standalone for Windows, Mac and Linux, and AU for the Mac.
+
+![The Popcorn Machine](docs/PopcornMachine.png)
+
+- **Toss** at 0 plays the instrument itself. Turned up, the sound breaks into kernels that are thrown to other moments, pitches and places.
+- **Pattern** says how they fly, **Notes** where they land, and **Timing** locks them to the song's tempo.
+- **Blend** goes from the first keyboard to the second. Kernels then come from both.
+- **Motion** has a mono tremolo, a stereo tremolo and a chorus. The mod wheel deepens it. The pitch wheel bends two semitones, and the
+  sustain pedal works.
+
+## The keyboards
+
+| Name | What it is |
+|---|---|
+| Rhodeo Suitcase '71 | Tine piano: warm and round, with its stereo tremolo |
+| Rhodeo Stage '75 | Tine piano straight from the pickups: more bell, more bark |
+| Whirly Bird '62 | Reed piano, the early kind: dark, thick and a little dirty |
+| Whirly Bird '74 | Reed piano, the famous one: bright, hollow and quick to growl |
+
+Sources for the numbers: decay times from the Q values in G. Shear's thesis (UC Santa Barbara, 2011), the tines' overtones at 7.11 and 20.25
+times the note as quoted in T. Soenderbo's thesis (Aalborg University), and the pickup laws in the DAFx-17 paper on both instruments. The
+rest is estimated and waits for a player's judgement. `docs/keyboards-to-come.h` holds untested sketches for later keyboards.
+
+## Building
+
+    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --config Release --parallel 4
+    ctest --test-dir build -C Release
+
+Every push builds the installers on GitHub. Download them from the run under **Actions**: `PopcornMachine-Setup.exe`, `PopcornMachine-Mac.pkg`,
+`PopcornMachine-Linux.tar.gz`. They are not signed, so Windows and macOS warn the first time.
