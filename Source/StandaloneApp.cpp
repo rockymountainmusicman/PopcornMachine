@@ -213,7 +213,7 @@ public:
                 if (panel->resizableCorner != nullptr) panel->resizableCorner->setVisible (! maximised);
 
                 if (maximised) fill (*panel);
-                else if (panel->isTransformed()) panel->setTransform ({});
+                else if (panel->isTransformed()) panel->setScaleFactor (1.0f);
             }
 
             StandaloneFilterWindow::resized();
@@ -337,7 +337,7 @@ private:
         scale = juce::jmin ((double) width / size.x, (double) height / size.y);
         if (std::abs (scale - 1.0) < 0.01) scale = 1;   // only the rounding of the proportions
 
-        panel.setTransform (juce::approximatelyEqual (scale, 1.0) ? juce::AffineTransform() : juce::AffineTransform::scale ((float) scale));
+        panel.setScaleFactor ((float) scale);
         const int w = juce::jmin (width, juce::roundToInt (size.x * scale)), h = juce::jmin (height, juce::roundToInt (size.y * scale));
         const int left = (width - w) / 2, top = (height - h) / 2;
         surround = { top, left, height - h - top, width - w - left };
