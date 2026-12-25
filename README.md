@@ -21,6 +21,9 @@ which are shown as written and played with their repeats. A PDF or a photo of a 
 - **Pattern** says how they fly, **Notes** where they land, and **Timing** locks them to the song's tempo.
 - **Blend** goes from the first keyboard to the second. Kernels then come from both.
 - **Player Piano**: Play starts and stops the song, with the keys moving. MIDI opens its paper roll.
+- **DAW Sync**, on the MIDI page, plays the song with your DAW: at its tempo, in its place, starting and stopping with it, and round its loops. The song begins at
+  the start of the project. With Sync on and the DAW running, Record goes straight in at the DAW's place. Sessions saved before this version open with it off.
+- **Drag to DAW** carries the song onto a track as MIDI. DAW Sync goes off then, so that the track and the song don't play at once.
 - **Motion** has a mono tremolo, a stereo tremolo and a chorus. The mod wheel deepens it. The pitch wheel bends two semitones, and the
   sustain pedal works.
 

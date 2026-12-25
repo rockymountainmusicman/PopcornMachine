@@ -4,6 +4,7 @@
 #include "dsp/Popper.h"
 #include "dsp/RhythmBox.h"
 #include "Song.h"
+#include "HostClock.h"
 
 // The Popcorn Machine: a granular keyboard synthesizer without samples. The engine is dsp/Popper.h and the instruments are worked out in
 // dsp/Keyboards.h. A background thread works out a newly chosen keyboard and hands it to the audio thread, which never waits.
@@ -51,7 +52,7 @@ public:
     bool isRecording() const { return recordWanted.load() || recording.load(); }
     std::vector<popcorn::Note> getTake() const { const juce::ScopedLock sl (songLock); return take; }       // what has been recorded so far
     int getRecordedVersion() const { return recordedVersion.load(); }                                       // the song version that a recording made
-    std::atomic<int> beat { 0 }; std::atomic<float> beatLevel { 0.7f }, beatSwing { 0.0f }; std::atomic<bool> click { true }, showScore { false };   // the rhythm box, and the click while recording
+    std::atomic<int> beat { 0 }; std::atomic<float> beatLevel { 0.7f }, beatSwing { 0.0f }; std::atomic<bool> click { true }, showScore { false }; HostClock clock;   // the rhythm box, and the click while recording
     double startsFrom() const { return rollFrom.load(); }
     double rollPosition() const { return rollAt.load(); }           // in quarter notes
     popcorn::Song getSong() const { const juce::ScopedLock sl (songLock); return song; }
@@ -70,7 +71,7 @@ private:
     void event (const juce::MidiMessage&);
     void turnRoll (juce::MidiBuffer&, int samples);
     void letGo (juce::MidiBuffer&);
-    void findPlace (juce::MidiBuffer&, double beat);
+    void findPlace (juce::MidiBuffer&, double beat); double barOf (double b) const { const double bar = juce::jmax (1.0, countIn.load()); return juce::jmax (0.0, std::floor (b / bar) * bar); }
 
     std::array<std::atomic<float>*, 2> choice {};
     std::vector<std::atomic<float>*> knobs;
@@ -92,7 +93,7 @@ private:
     std::atomic<float>* transpose = nullptr; std::array<std::array<juce::int8, 128>, 16> soundsAs {}; std::array<juce::uint8, 128> holders {};     // a key ends at the pitch it started on
     std::atomic<int> previewKey { -1 }; std::atomic<float> previewTouch { 0.6f }; int previewing = -1;
 
-    bool rolling = false; double rollBeat = 0; size_t rollNext = 0, rollTempo = 0; std::array<bool, 128> rollHolds {};
+    bool rolling = false, alongside = false; double rollBeat = 0; size_t rollNext = 0, rollTempo = 0; std::array<bool, 128> rollHolds {};
     double fs = 48000; std::atomic<bool> panic { false };
     std::array<std::atomic<int>, 2> ready { { { -1 }, { -1 } } };   // which keyboard is with the audio thread
 
