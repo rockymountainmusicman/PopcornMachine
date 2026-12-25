@@ -256,6 +256,7 @@ void PopcornProcessor::keepTake()
         const juce::ScopedLock sl (songLock); const double end = recordEnd.load(); some = ! take.empty();
         if (some)
         {
+            s.written = nullptr;
             const int track = s.tracks > 1 ? s.tracks++ : 0, channel = s.notes.empty() || track > 0 ? 1 : s.notes.front().channel;             // a song with several tracks gets one more
             for (auto n : take) { if (n.length <= 0) n.length = juce::jmax (0.03, end - n.at); n.track = track; n.channel = channel; s.notes.push_back (n); }
             for (auto e : takeExtras) { e.track = track; e.message.setChannel (channel); s.extras.push_back (e); }
@@ -346,7 +347,7 @@ void PopcornProcessor::chooseKeyboard (int slot, int which)
 juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return new PopcornEditor (*this); }
 void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest)
 {   // the song goes with the session. Saved presets leave it out (UserPresets.h)
-    if (auto xml = apvts.copyState().createXml()) { const auto now = getSong(); xml->setAttribute ("song", now.builtIn ? juce::String() : now.toText()); xml->setAttribute ("songName", now.name); xml->setAttribute ("songDemo", now.demo); xml->setAttribute ("songBeat", beat.load()); xml->setAttribute ("songBeatLevel", beatLevel.load()); xml->setAttribute ("songSwing", beatSwing.load()); xml->setAttribute ("songClick", click.load()); copyXmlToBinary (*xml, dest); }
+    if (auto xml = apvts.copyState().createXml()) { const auto now = getSong(); xml->setAttribute ("song", now.builtIn ? juce::String() : now.toText()); xml->setAttribute ("songName", now.name); xml->setAttribute ("songDemo", now.demo); xml->setAttribute ("songBeat", beat.load()); xml->setAttribute ("songBeatLevel", beatLevel.load()); xml->setAttribute ("songSwing", beatSwing.load()); xml->setAttribute ("songClick", click.load()); xml->setAttribute ("songScore", showScore.load()); if (now.written != nullptr) xml->setAttribute ("songWritten", score::packed (now)); copyXmlToBinary (*xml, dest); }
 }
 void PopcornProcessor::setStateInformation (const void* data, int size)
 {
@@ -359,9 +360,9 @@ void PopcornProcessor::setStateInformation (const void* data, int size)
     {
         Song s; const auto text = xml->getStringAttribute ("song");
         if (text.isEmpty()) { if (! getSong().builtIn) setSong (Song::moonlightSonata(), true); }
-        else if (Song::fromText (text, xml->getStringAttribute ("songName"), s)) { s.demo = xml->getBoolAttribute ("songDemo"); setSong (std::move (s), true); }
-        beat = juce::jlimit (0, (int) beats().size() - 1, xml->getIntAttribute ("songBeat")); beatLevel = juce::jlimit (0.0f, 1.0f, (float) xml->getDoubleAttribute ("songBeatLevel", 0.7)); beatSwing = juce::jlimit (0.0f, 1.0f, (float) xml->getDoubleAttribute ("songSwing")); click = xml->getBoolAttribute ("songClick", true);
-        for (auto* a : { "song", "songName", "songDemo", "songBeat", "songBeatLevel", "songSwing", "songClick" }) xml->removeAttribute (a);
+        else if (Song::fromText (text, xml->getStringAttribute ("songName"), s)) { score::unpack (xml->getStringAttribute ("songWritten"), s); s.demo = xml->getBoolAttribute ("songDemo"); setSong (std::move (s), true); }
+        beat = juce::jlimit (0, (int) beats().size() - 1, xml->getIntAttribute ("songBeat")); beatLevel = juce::jlimit (0.0f, 1.0f, (float) xml->getDoubleAttribute ("songBeatLevel", 0.7)); beatSwing = juce::jlimit (0.0f, 1.0f, (float) xml->getDoubleAttribute ("songSwing")); click = xml->getBoolAttribute ("songClick", true); showScore = xml->getBoolAttribute ("songScore");
+        for (auto* a : { "song", "songName", "songDemo", "songBeat", "songBeatLevel", "songSwing", "songClick", "songScore", "songWritten" }) xml->removeAttribute (a);
     }
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
 }

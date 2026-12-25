@@ -11,6 +11,10 @@ file are kept, but the drums are not played on the piano. Record counts one bar 
 what is there, at the song's own tempo, and Tidy puts it on the grid. A small rhythm box keeps you company, from a steady kick, snare and hi-hat to a rhumba, with
 a Swing control. The beat is for playing along and is not written into the MIDI file. The song is saved with your session. It comes with the opening of Beethoven's Moonlight Sonata.
 
+**Score**, on the same page, shows the song as sheet music for two hands, and writes out any MIDI file you open and whatever you record. The page follows
+the playing, a click on a note plays from there, and - and + make it smaller or larger. Open and drop take scores as well (MusicXML: .musicxml, .xml and .mxl),
+which are shown as written and played with their repeats. A PDF or a photo of a score has to be turned into MusicXML by a score scanning program first.
+
 ![The Popcorn Machine](docs/PopcornMachine.png)
 
 - **Toss** at 0 plays the instrument itself. Turned up, the sound breaks into kernels that are thrown to other moments, pitches and places.
