@@ -9,6 +9,7 @@ to wait for. By Umberfield Audio. VST3 and standalone for Windows, Mac and Linux
 - **Toss** at 0 plays the instrument itself. Turned up, the sound breaks into kernels that are thrown to other moments, pitches and places.
 - **Pattern** says how they fly, **Notes** where they land, and **Timing** locks them to the song's tempo.
 - **Blend** goes from the first keyboard to the second. Kernels then come from both.
+- **Play Moonlight** is a player piano: the opening of the Moonlight Sonata, on whatever is set up, with the keys moving.
 - **Motion** has a mono tremolo, a stereo tremolo and a chorus. The mod wheel deepens it. The pitch wheel bends two semitones, and the
   sustain pedal works.
 

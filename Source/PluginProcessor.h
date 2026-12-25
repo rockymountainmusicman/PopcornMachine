@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/Popper.h"
+#include "dsp/Roll.h"
 
 // The Popcorn Machine: a granular keyboard synthesizer without samples. The engine is dsp/Popper.h and the instruments are worked out in
 // dsp/Keyboards.h. A background thread works out a newly chosen keyboard and hands it to the audio thread, which never waits.
@@ -41,6 +42,9 @@ public:
     void chooseKeyboard (int slot, int which);                      // from the panel: the first keyboard brings its usual sway and drive along
     bool isReady() const { return ready[0].load() == wanted (0) && ready[1].load() == wanted (1); }
 
+    void playRoll (bool start) { rollWanted = start; }              // the player piano
+    bool isRollPlaying() const { return rollWanted.load(); }
+
     juce::MidiKeyboardState keys;
     bool nextPop (popcorn::Pop&);                                   // for the picture, on the message thread
 
@@ -49,10 +53,12 @@ private:
     int wanted (int slot) const { return (int) choice[(size_t) slot]->load(); }
     popcorn::Settings read();
     void event (const juce::MidiMessage&);
+    void turnRoll (juce::MidiBuffer&, int samples);
 
     std::array<std::atomic<float>*, 2> choice {};
     std::vector<std::atomic<float>*> knobs;
     popcorn::Popper popper;
+    const std::vector<popcorn::RollEvent> roll { popcorn::moonlight() }; std::atomic<bool> rollWanted { false }; bool rolling = false; double rollBeat = 0; size_t rollNext = 0; juce::MidiBuffer both;
     double fs = 48000; std::atomic<bool> panic { false };
     std::array<std::atomic<int>, 2> ready { { { -1 }, { -1 } } };   // which keyboard is with the audio thread
 

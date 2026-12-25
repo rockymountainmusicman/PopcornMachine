@@ -182,6 +182,9 @@ PopcornEditor::PopcornEditor (PopcornProcessor& p) : AudioProcessorEditor (&p), 
     list (timing, "timing", "Timing", "Free lets the kernels pop on their own. The others lock them to the song's tempo");
     list (motion, "motion", "Motion", "The Whirly Bird's mono tremolo, the Rhodeo's stereo tremolo that pans from side to side, or a chorus");
 
+    player.setTooltip ("The player piano: the opening of Beethoven's Moonlight Sonata, on whatever you have set up. Turn the knobs while it plays");
+    player.setClickingTogglesState (false); player.onClick = [this] { processor.playRoll (! processor.isRollPlaying()); step (0); }; content.addAndMakeVisible (player);
+
     auto percent = [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; };
     auto time = [] (double v) { return v >= 1000 ? juce::String (v / 1000, 1) + " s" : juce::String (juce::roundToInt (v)) + " ms"; };
     auto knob = [&] (const char* id, const char* name, const char* help, float d, std::function<juce::String (double)> text)
@@ -218,6 +221,7 @@ void PopcornEditor::step (float dt)
     if (now[0] != shown[0] || now[1] != shown[1]) { for (int s = 0; s < 2; ++s) { shown[s] = now[s]; boards[s].setSelectedId (now[s] + 1, juce::dontSendNotification); } back.repaint(); }
     Pop p; while (processor.nextPop (p)) machine.add (p);
     machine.move (dt);
+    if (const juce::String words = processor.isRollPlaying() ? "Stop" : "Play Moonlight"; player.getButtonText() != words) player.setButtonText (words);
     const bool still = (int) get ("motion") == 0; for (auto* k : knobs) if (k->getName() == "Speed" || k->getName() == "Depth") { const float a = still ? 0.45f : 1.0f; if (! juce::approximatelyEqual (k->getAlpha(), a)) k->setAlpha (a); }
 }
 
@@ -265,7 +269,7 @@ void PopcornEditor::paintBack (juce::Graphics& g)
     sign (g, { 14, 358, (float) baseW - 28, 128 }, redDark, 90); sign (g, { 14, 496, 512, 128 }, teal.darker (0.35f), 91); sign (g, { 536, 496, (float) baseW - 550, 128 }, teal.darker (0.35f), 92);
     g.setColour (cream); g.setFont (Fonts::of (fonts.title, 14.5f));
     auto tag = [&] (const char* t, const juce::Component& c) { g.drawText (t, juce::Rectangle<int> (c.getX(), c.getY() - 16, c.getWidth(), 16).toFloat(), juce::Justification::centredLeft, false); };
-    tag ("Pattern", pattern); tag ("Notes", harmony); g.drawText ("Timing", juce::Rectangle<int> (timing.getX(), timing.getY() - 16, 100, 16), juce::Justification::centredLeft, false); tag ("Motion", motion);
+    tag ("Pattern", pattern); tag ("Notes", harmony); g.drawText ("Timing", juce::Rectangle<int> (timing.getX(), timing.getY() - 16, 100, 16), juce::Justification::centredLeft, false); tag ("Motion", motion); tag ("Player Piano", player);
 
     // the key bed
     const auto k = keys.getBounds().toFloat(); g.setColour (ink); g.fillRoundedRectangle (k.expanded (8, 7), 6); g.setColour (red); g.fillRect (k.getX(), k.getY() - 4, k.getWidth(), 4.0f);
@@ -279,7 +283,7 @@ void PopcornEditor::resized()
     presets->setBounds (560, 16, baseW - 580, 29);
     machine.setBounds (340, 106, baseW - 680, 236);
     boards[0].setBounds (32, 128, 264, 29); boards[1].setBounds (baseW - 296, 128, 264, 29);
-    pattern.setBounds (30, 385, 136, 26); harmony.setBounds (30, 437, 136, 26); timing.setBounds (176, 385, 118, 26);
+    pattern.setBounds (30, 385, 136, 26); harmony.setBounds (30, 437, 136, 26); timing.setBounds (176, 385, 118, 26); player.setBounds (176, 437, 118, 26);
     const float top[8] { 362, 474, 562, 650, 738, 826, 914, 1010 }; for (int i = 0; i < 8; ++i) knobs[i]->placeAt (top[i], i == 0 ? 405.0f : 406.0f);
     const float keysRow[5] { 72, 170, 268, 366, 464 }; for (int i = 0; i < 5; ++i) knobs[8 + i]->placeAt (keysRow[i], 544);
     motion.setBounds (554, 536, 124, 26);

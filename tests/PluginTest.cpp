@@ -50,6 +50,19 @@ int main (int argc, char** argv)
         auto shot = [&] (const char* name, float scale) { juce::MessageManager::getInstance()->runDispatchLoopUntil (120); auto f = dir.getChildFile (juce::String (name) + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, scale), o); };
         shot ("first", 1.5f); q.applyPreset (7); for (int k : { 48, 55, 60, 64, 72 }) q.keys.noteOn (1, k, 0.8f); for (int i = 0; i < 45; ++i) { play (q, {}, 1600); ed->step (1 / 30.0f); } shot ("popping", 1.5f); ed->setSize (660, 461); shot ("small", 1.0f);
     }
+    {   // the player piano: plays, stops when told, and ends by itself with nothing left ringing
+        PopcornProcessor p; p.setPlayConfigDetails (0, 2, 48000, 512); p.prepareToPlay (48000, 512); p.playRoll (true); CHECK (play (p, {}, 240000).getMagnitude (0, 240000) > 0.02f, "the roll plays");
+        p.playRoll (false); play (p, {}, 192000); CHECK (play (p, {}, 9600).getMagnitude (0, 9600) < 1e-4f, "the roll stops"); for (int k = 0; k < 128; ++k) CHECK (! p.keys.isNoteOn (1, k), "a key stays down");
+        std::vector<juce::AudioBuffer<float>> takes; int total = 0;
+        for (int preset : { 0, 6 })
+        {
+            PopcornProcessor q; q.applyPreset (preset); q.setPlayConfigDetails (0, 2, 48000, 512); q.prepareToPlay (48000, 512); q.playRoll (true); auto y = play (q, {}, 53 * 48000);
+            CHECK (! q.isRollPlaying(), "the roll ends"); for (int k = 0; k < 128; ++k) CHECK (! q.keys.isNoteOn (1, k), "a key stays down after the roll"); std::printf ("  Moonlight on %s: %.1f dB, peak %.2f, last second %.5f\n", q.getPresetName (preset).toRawUTF8(), juce::Decibels::gainToDecibels (y.getRMSLevel (0, 0, y.getNumSamples())), y.getMagnitude (0, y.getNumSamples()), y.getMagnitude (52 * 48000, 48000));
+            y.applyGain (0.09f / y.getRMSLevel (0, 0, y.getNumSamples())); total += y.getNumSamples(); takes.push_back (std::move (y));
+        }
+        juce::AudioBuffer<float> all (2, total); int at = 0; for (auto& y : takes) { for (int c = 0; c < 2; ++c) all.copyFrom (c, at, y, c, 0, y.getNumSamples()); at += y.getNumSamples(); } all.applyGain (juce::jmin (1.0f, 0.89f / all.getMagnitude (0, total)));
+        auto f = dir.getChildFile ("Moonlight-Sonata-listening.wav"); f.deleteFile(); std::unique_ptr<juce::OutputStream> o (f.createOutputStream()); auto w = juce::WavAudioFormat().createWriterFor (o, juce::AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (16)); w->writeFromAudioSampleBuffer (all, 0, total);
+    }
     {   // the listening clip: the four pianos on one phrase, then what the kernels do with it
         constexpr double rate = 48000, beat = 60.0 / 92; std::vector<juce::AudioBuffer<float>> parts; int length = 0; Head head; head.bpm = 92;
         struct Note { double at, length; int key; float touch; };

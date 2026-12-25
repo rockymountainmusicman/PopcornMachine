@@ -63,7 +63,7 @@ void PopcornProcessor::prepareToPlay (double rate, int)
 {
     stopThread (4000);
     const bool sameRate = juce::exactlyEqual (rate, fs) && ready[0] >= 0;
-    fs = rate; popper.prepare (rate);
+    fs = rate; popper.prepare (rate); both.ensureSize (4096);
     for (int s = 0; s < 2; ++s)
         if (! sameRate || ready[(size_t) s] != wanted (s))
         {   // ready before the first note, also in a bounce. Twice, so nothing worked out for another rate stays behind
@@ -123,6 +123,26 @@ void PopcornProcessor::event (const juce::MidiMessage& m)
     else if (m.isAllNotesOff()) { popper.setPedal (false); for (int k = 0; k < 128; ++k) popper.noteOff (k); }
 }
 
+// The player piano presses the same keys you do, so they move on the panel too.
+void PopcornProcessor::turnRoll (juce::MidiBuffer& out, int samples)
+{
+    using M = juce::MidiMessage; const bool want = rollWanted.load();
+    if (want && ! rolling) { rolling = true; rollBeat = -0.3; rollNext = 0; }
+    if (! want && rolling)
+    {
+        rolling = false; out.addEvent (M::controllerEvent (1, 64, 0), 0);
+        for (size_t i = 0; i < rollNext; ++i) if (roll[i].key >= 0 && roll[i].touch > 0 && keys.isNoteOn (1, roll[i].key)) out.addEvent (M::noteOff (1, roll[i].key), 0);
+    }
+    if (! rolling) return;
+    const double perSample = rollTempo (rollBeat) / 60 / fs, end = rollBeat + samples * perSample;
+    for (; rollNext < roll.size() && roll[rollNext].beat < end; ++rollNext)
+    {
+        const auto& e = roll[rollNext]; const int when = juce::jlimit (0, samples - 1, (int) ((e.beat - rollBeat) / perSample));
+        out.addEvent (e.key < 0 ? M::controllerEvent (1, 64, e.touch > 0 ? 127 : 0) : e.touch > 0 ? M::noteOn (1, e.key, e.touch) : M::noteOff (1, e.key), when);
+    }
+    rollBeat = end; if (rollBeat > rollEnd) { rolling = false; rollWanted = false; }
+}
+
 void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -133,7 +153,7 @@ void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         for (size_t s = 0; s < 2; ++s)
             if (handedNew[s] && spent[s] == nullptr && popper.offer ((int) s, handed[s])) { std::swap (spent[s], handed[s]); handedNew[s] = false; ready[s] = popper.keyboardIn ((int) s); }
 
-    keys.processNextMidiBuffer (midi, 0, total, true);
+    both.clear(); both.addEvents (midi, 0, total, 0); turnRoll (both, total); keys.processNextMidiBuffer (both, 0, total, true);
     auto s = read(); const double from = s.beat;
     float spare[512]; auto* left = buffer.getWritePointer (0); auto* right = outs > 1 ? buffer.getWritePointer (1) : nullptr;
     auto play = [&] (int at, int end)
@@ -147,7 +167,7 @@ void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     };
     int at = 0;
-    for (const auto m : midi) { const int when = juce::jlimit (at, total, m.samplePosition); play (at, when); at = when; event (m.getMessage()); }
+    for (const auto m : both) { const int when = juce::jlimit (at, total, m.samplePosition); play (at, when); at = when; event (m.getMessage()); }
     play (at, total);
     midi.clear();
 }

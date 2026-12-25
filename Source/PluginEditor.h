@@ -88,6 +88,7 @@ private:
     std::unique_ptr<ufx::PresetBar> presets;
     popcorn::Machine machine;
     juce::OwnedArray<popcorn::Knob> knobs;
+    juce::TextButton player { "Play Moonlight" };
     juce::ComboBox boards[2], pattern, harmony, timing, motion;
     popcorn::Keys keys;
     std::vector<std::unique_ptr<SA>> attachments; std::vector<std::unique_ptr<CA>> boxAttachments;
