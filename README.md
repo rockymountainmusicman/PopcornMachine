@@ -3,6 +3,7 @@
 A granular keyboard synthesizer without a single sample. Every sound is made of small grains, worked out from how each instrument makes its
 wave: a tine in front of a pickup, or a reed beside a charged plate. A keyboard takes a fraction of a second to work out, so there is nothing
 to wait for. By Umberfield Audio. VST3 and standalone for Windows, Mac and Linux, and AU for the Mac.
+The standalone app plays from any MIDI keyboard, and the Windows one offers ASIO: both are under Options > Audio/MIDI Settings.
 
 ![The Popcorn Machine](docs/PopcornMachine.png)
 
