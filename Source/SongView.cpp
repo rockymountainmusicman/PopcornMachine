@@ -130,11 +130,7 @@ void SongView::showTouch()
     double sum = 0; int count = 0; for (size_t i = 0; i < song.notes.size(); ++i) if (chosen[i]) { sum += song.notes[i].touch * 127; ++count; }
     touch.setEnabled (count > 0); touch.setAlpha (count > 0 ? 1.0f : 0.55f); touch.setValue (count > 0 ? sum / count : 1, juce::dontSendNotification); touch.updateText();
 }
-void SongView::sound (int key, float hard)
-{
-    if (sounding >= 0 && sounding != key) processor.keys.noteOff (1, sounding, 0);
-    if (key >= 0 && sounding != key && ! processor.isRollPlaying()) { processor.keys.noteOn (1, key, hard); sounding = key; } else if (key != sounding) sounding = -1;
-}
+void SongView::sound (int key, float hard) { if (key != sounding) { sounding = processor.isRollPlaying() ? -1 : key; processor.preview (sounding, hard); } }
 
 // ---------------------------------------------------------------- mouse and keys
 juce::Rectangle<float> SongView::paper() const { return getLocalBounds().toFloat().withTrimmedTop (toolbar + ruler).withTrimmedBottom (foot).withTrimmedLeft (names + 10).withTrimmedRight (12); }

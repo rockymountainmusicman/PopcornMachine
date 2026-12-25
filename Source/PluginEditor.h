@@ -54,6 +54,20 @@ private:
     float floorAt (float x) const;
 };
 
+// Minus, the number, plus. Double-click the number for 0
+class Transpose final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Transpose (juce::RangedAudioParameter&, const Fonts&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (number().contains (e.getPosition())) attachment.setValueAsCompleteGesture (0); }
+private:
+    juce::Rectangle<int> number() const { return getLocalBounds().reduced (28, 0); }
+    void step (int by) { attachment.setValueAsCompleteGesture ((float) juce::jlimit (-12, 12, value + by)); }
+    const Fonts& fonts; int value = 0; juce::TextButton down { "-" }, up { "+" }; juce::ParameterAttachment attachment;
+};
+
 // Four and a half octaves to play with the mouse
 class Keys final : public juce::MidiKeyboardComponent, public juce::SettableTooltipClient
 {
@@ -98,6 +112,7 @@ private:
     popcorn::SongView roll { processor, fonts }; bool rollTall = false;
     juce::ComboBox boards[2], pattern, harmony, timing, motion;
     popcorn::Keys keys;
+    popcorn::Transpose transpose { *processor.apvts.getParameter ("transpose"), fonts };
     std::vector<std::unique_ptr<SA>> attachments; std::vector<std::unique_ptr<CA>> boxAttachments;
     int shown[2] { -1, -1 };
     juce::TooltipWindow tips { this, 600 };

@@ -131,6 +131,20 @@ void Machine::paint (juce::Graphics& g)
     g.setColour (gold); g.drawRect (glass.expanded (3), 2.0f);
 }
 
+// ---------------------------------------------------------------- transpose
+Transpose::Transpose (juce::RangedAudioParameter& p, const Fonts& f) : fonts (f), attachment (p, [this] (float v) { value = juce::roundToInt (v); repaint(); })
+{
+    setTitle ("Transpose"); down.setTitle ("Transpose down"); up.setTitle ("Transpose up"); down.onClick = [this] { step (-1); }; up.onClick = [this] { step (1); };
+    const char* help = "Moves what you play up or down, a half step at a time, up to an octave. The song plays as written. Double-click the number for 0"; setTooltip (help); down.setTooltip (help); up.setTooltip (help);
+    addAndMakeVisible (down); addAndMakeVisible (up); attachment.sendInitialUpdate();
+}
+void Transpose::resized() { down.setBounds (0, 0, 27, getHeight()); up.setBounds (getWidth() - 27, 0, 27, getHeight()); }
+void Transpose::paint (juce::Graphics& g)
+{
+    const auto r = number().toFloat().reduced (1, 1); g.setColour (value == 0 ? cream : gold); g.fillRoundedRectangle (r, 3); g.setColour (ink); g.drawRoundedRectangle (r, 3, 1.6f);
+    g.setFont (Fonts::of (fonts.label, 17)); g.drawText ((value > 0 ? "+" : "") + juce::String (value), r, juce::Justification::centred, false);
+}
+
 // ---------------------------------------------------------------- the keys
 Keys::Keys (juce::MidiKeyboardState& s) : juce::MidiKeyboardComponent (s, horizontalKeyboard)
 {
@@ -159,7 +173,7 @@ PopcornEditor::PopcornEditor (PopcornProcessor& p) : AudioProcessorEditor (&p), 
     back.owner = this; back.setInterceptsMouseClicks (false, false); back.setBufferedToImage (true); content.addAndMakeVisible (back);
     juce::StringArray factory; for (int i = 0; i < processor.getNumPresets(); ++i) factory.add (processor.getPresetName (i));
     presets = std::make_unique<ufx::PresetBar> (processor, "The Popcorn Machine", factory, [this] (int i) { processor.applyPreset (i); }); content.addAndMakeVisible (*presets);
-    content.addAndMakeVisible (machine); content.addAndMakeVisible (keys);
+    content.addAndMakeVisible (machine); content.addAndMakeVisible (keys); content.addAndMakeVisible (transpose);
     keys.setTooltip ("Play with the mouse: lower on a key is harder. Or use a MIDI keyboard");
 
     auto& st = processor.apvts;
@@ -275,10 +289,11 @@ void PopcornEditor::paintBack (juce::Graphics& g)
     auto tag = [&] (const char* t, const juce::Component& c) { g.drawText (t, juce::Rectangle<int> (c.getX(), c.getY() - 16, c.getWidth(), 16).toFloat(), juce::Justification::centredLeft, false); };
     tag ("Pattern", pattern); tag ("Notes", harmony); g.drawText ("Timing", juce::Rectangle<int> (timing.getX(), timing.getY() - 16, 100, 16), juce::Justification::centredLeft, false); tag ("Motion", motion); g.drawText ("Player Piano", juce::Rectangle<int> (player.getX(), player.getY() - 16, 118, 16), juce::Justification::centredLeft, false);
 
+    g.drawText ("Transpose", 994, 639, 100, 17, juce::Justification::centred, false);
     // the key bed
     const auto k = keys.getBounds().toFloat(); g.setColour (ink); g.fillRoundedRectangle (k.expanded (8, 7), 6); g.setColour (red); g.fillRect (k.getX(), k.getY() - 4, k.getWidth(), 4.0f);
-    g.setColour (cream); g.fillPath (emblem, emblem.getTransformToScaleToFit ({ 1022, 646, 44, 44 }, true));
-    g.setFont (Fonts::of (fonts.title, 16)); g.drawText ("Umberfield", 994, 694, 100, 20, juce::Justification::centred, false); g.setFont (Fonts::of (fonts.caps, 13)); g.drawText ("Audio", 994, 713, 100, 16, juce::Justification::centred, false);
+    g.setColour (cream); g.fillPath (emblem, emblem.getTransformToScaleToFit ({ 1029, 689, 30, 30 }, true));
+    g.setFont (Fonts::of (fonts.title, 16)); g.drawText ("Umberfield", 994, 719, 100, 20, juce::Justification::centred, false); g.setFont (Fonts::of (fonts.caps, 13)); g.drawText ("Audio", 994, 736, 100, 16, juce::Justification::centred, false);
 }
 
 void PopcornEditor::showSong (bool shown, bool tall)
@@ -298,5 +313,6 @@ void PopcornEditor::resized()
     motion.setBounds (554, 536, 124, 26);
     const float roomRow[4] { 742, 832, 934, 1030 }; for (int i = 0; i < 4; ++i) knobs[13 + i]->placeAt (roomRow[i], 544);
     keys.setBounds (24, 644, 954, 110); keys.setKeyWidth (954.0f / 36.0f);
+    transpose.setBounds (996, 658, 96, 26);
     back.setBounds (content.getLocalBounds()); back.repaint();
 }

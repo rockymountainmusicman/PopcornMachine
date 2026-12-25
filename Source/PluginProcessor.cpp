@@ -41,6 +41,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PopcornProcessor::createLayo
     knob ("depth", "Depth", 0, 100, 1, 55);
     knob ("room", "Room", 0, 100, 1, 18);
     knob ("level", "Level", -30, 12, 0.1f, 0);
+    layout.add (std::make_unique<juce::AudioParameterInt> (id ("transpose"), "Transpose", -12, 12, 0));      // not part of any preset
     return layout;
 }
 
@@ -49,7 +50,7 @@ PopcornProcessor::PopcornProcessor()
 {
     choice = { apvts.getRawParameterValue ("first"), apvts.getRawParameterValue ("second") };
     for (auto* s : order) knobs.push_back (apvts.getRawParameterValue (s));
-    popper.prepare (fs);
+    transpose = apvts.getRawParameterValue ("transpose"); forgetKeys(); popper.prepare (fs);
 }
 PopcornProcessor::~PopcornProcessor() { stopThread (4000); }
 
@@ -63,7 +64,7 @@ void PopcornProcessor::prepareToPlay (double rate, int)
 {
     stopThread (4000);
     const bool sameRate = juce::exactlyEqual (rate, fs) && ready[0] >= 0;
-    fs = rate; popper.prepare (rate); box.prepare (rate); both.ensureSize (4096); mine.ensureSize (4096);
+    fs = rate; popper.prepare (rate); box.prepare (rate); both.ensureSize (4096); mine.ensureSize (4096); heard.ensureSize (4096); forgetKeys();
     for (int s = 0; s < 2; ++s)
         if (! sameRate || ready[(size_t) s] != wanted (s))
         {   // ready before the first note, also in a bounce. Twice, so nothing worked out for another rate stays behind
@@ -177,10 +178,31 @@ void PopcornProcessor::turnRoll (juce::MidiBuffer& out, int samples)
             const auto& m = e[rollNext].message; if (m.isNoteOnOrOff()) { auto& holds = rollHolds[(size_t) m.getNoteNumber()]; if (m.isNoteOff() && ! holds) continue; holds = m.isNoteOn(); }
             out.addEvent (m, juce::jlimit (0, samples - 1, (int) (at + (e[rollNext].beat - rollBeat) / perSample)));
         }
-        if (at <= 0 && recording) capture (mine, rollBeat, perSample);
+        if (at <= 0 && recording) capture (heard, rollBeat, perSample);
         strike (rollBeat, end, at, perSample); at += (end - rollBeat) / perSample; rollBeat = end; if (! change) break;
     }
     rollAt = juce::jmax (0.0, rollBeat); if (rollBeat > roll->end && ! recording && ! roll->empty) { rolling = false; rollWanted = false; rollFrom = 0; rollAt = 0; letGo (out); }
+}
+
+// Transpose moves what you play, never the song. The panel lights the key you press.
+void PopcornProcessor::move (const juce::MidiBuffer& in, juce::MidiBuffer& out)
+{
+    out.clear(); const int by = juce::roundToInt (transpose->load());
+    for (const auto meta : in)
+    {
+        auto m = meta.getMessage(); const int when = meta.samplePosition;
+        if (m.isNoteOnOrOff() || m.isAftertouch())
+        {
+            auto& as = soundsAs[(size_t) (m.getChannel() - 1)][(size_t) m.getNoteNumber()];
+            if (m.isAftertouch()) { if (as >= 0) { m.setNoteNumber (as); out.addEvent (m, when); } continue; }
+            const int next = m.isNoteOn() ? m.getNoteNumber() + by : -1, old = as; as = -1;
+            if (old >= 0) if (auto& h = holders[(size_t) old]; h > 0 && --h == 0 && old != next) out.addEvent (m.isNoteOff() ? juce::MidiMessage::noteOff (m.getChannel(), old, m.getVelocity()) : juce::MidiMessage::noteOff (m.getChannel(), old), when);     // the last of the keys that hold it
+            if (next >= 0 && next < 128) { as = (juce::int8) next; ++holders[(size_t) next]; m.setNoteNumber (next); out.addEvent (m, when); }
+            continue;
+        }
+        if (m.isAllNotesOff() || m.isAllSoundOff()) forgetKeys();
+        out.addEvent (m, when);
+    }
 }
 
 // ---------------------------------------------------------------- the rhythm box and the recorder
@@ -248,13 +270,15 @@ void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
     const int total = buffer.getNumSamples(), outs = buffer.getNumChannels(); if (outs == 0 || total == 0) return;
     buffer.clear();
-    if (panic.exchange (false)) popper.panic();
+    if (panic.exchange (false)) { popper.panic(); forgetKeys(); }
     if (const juce::SpinLock::ScopedTryLockType sl (handLock); sl.isLocked())
         for (size_t s = 0; s < 2; ++s)
             if (handedNew[s] && spent[s] == nullptr && popper.offer ((int) s, handed[s])) { std::swap (spent[s], handed[s]); handedNew[s] = false; ready[s] = popper.keyboardIn ((int) s); }
 
     mine.clear(); mine.addEvents (midi, 0, total, 0); keys.processNextMidiBuffer (mine, 0, total, true);         // what you play, on a keyboard or on the panel
-    both.clear(); numHits = 0; turnRoll (both, total); for (const auto m : both) keys.processNextMidiEvent (m.getMessage()); both.addEvents (mine, 0, total, 0);
+    move (mine, heard); both.clear(); numHits = 0;
+    if (const int now = previewKey.load(); now != previewing) { if (previewing >= 0) both.addEvent (juce::MidiMessage::noteOff (1, previewing), 0); if (now >= 0) both.addEvent (juce::MidiMessage::noteOn (1, now, juce::jmax (0.01f, previewTouch.load())), 0); previewing = now; }
+    turnRoll (both, total); for (const auto m : both) keys.processNextMidiEvent (m.getMessage()); both.addEvents (heard, 0, total, 0);
     auto s = read(); const double from = s.beat;
     float spare[512]; auto* left = buffer.getWritePointer (0); auto* right = outs > 1 ? buffer.getWritePointer (1) : nullptr;
     auto play = [&] (int at, int end)
@@ -327,7 +351,11 @@ void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest)
 void PopcornProcessor::setStateInformation (const void* data, int size)
 {
     auto xml = getXmlFromBinary (data, size); if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
-    if (xml->hasAttribute ("song"))
+    if (! xml->hasAttribute ("song"))
+    {   // a preset: Transpose stays where it is
+        auto* p = xml->getChildByAttribute ("id", "transpose"); if (p == nullptr) { p = xml->createNewChildElement ("PARAM"); p->setAttribute ("id", "transpose"); } p->setAttribute ("value", (double) transpose->load());
+    }
+    else
     {
         Song s; const auto text = xml->getStringAttribute ("song");
         if (text.isEmpty()) { if (! getSong().builtIn) setSong (Song::moonlightSonata(), true); }

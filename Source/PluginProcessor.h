@@ -58,6 +58,8 @@ public:
     int getSongVersion() const { return songVersion.load(); }
     void setSong (popcorn::Song, bool isNew);                       // isNew: another song, so stop and begin at the beginning
 
+    void preview (int key, float touch) { previewTouch = touch; previewKey = key; }     // hear a note of the song as it is written. key -1: let go
+
     juce::MidiKeyboardState keys;
     bool nextPop (popcorn::Pop&);                                   // for the picture, on the message thread
 
@@ -85,7 +87,10 @@ private:
     std::vector<popcorn::Note> take; std::vector<popcorn::Song::Extra> takeExtras;             // under songLock
     void writeDown(); void keepTake(); void capture (const juce::MidiBuffer&, double beat, double perSample);
     popcorn::RhythmBox box; struct Hit { int when; popcorn::Drum drum; float touch; }; std::array<Hit, 64> hits {}; int numHits = 0; void strike (double from, double to, double at, double perSample);
-    juce::MidiBuffer mine;
+    juce::MidiBuffer mine, heard;                                    // what you press, and the same moved by Transpose
+    void move (const juce::MidiBuffer&, juce::MidiBuffer&); void forgetKeys() { for (auto& c : soundsAs) c.fill (-1); holders.fill (0); }
+    std::atomic<float>* transpose = nullptr; std::array<std::array<juce::int8, 128>, 16> soundsAs {}; std::array<juce::uint8, 128> holders {};     // a key ends at the pitch it started on
+    std::atomic<int> previewKey { -1 }; std::atomic<float> previewTouch { 0.6f }; int previewing = -1;
 
     bool rolling = false; double rollBeat = 0; size_t rollNext = 0, rollTempo = 0; std::array<bool, 128> rollHolds {};
     double fs = 48000; std::atomic<bool> panic { false };

@@ -5,7 +5,7 @@ wave: a tine in front of a pickup, or a reed beside a charged plate. A keyboard 
 to wait for. By Umberfield Audio. VST3 and standalone for Windows, Mac and Linux, and AU for the Mac.
 The standalone app plays from any MIDI keyboard, and the Windows one offers ASIO: both are under Options > Audio/MIDI Settings.
 
-The player piano plays any MIDI file on whatever keyboard you have set up. Press MIDI (or drop a file on the window) to see its paper roll: drag notes to move
+The player piano plays any MIDI file on whatever keyboard you have set up. **Transpose**, beside the keys, moves what you play by up to an octave either way and leaves the song alone. Press MIDI (or drop a file on the window) to see its paper roll: drag notes to move
 or stretch them, double-click to add or remove one, set how hard they are struck, and save the song as a MIDI file for your DAW. Tracks, tempos and drums in the
 file are kept, but the drums are not played on the piano. Record counts one bar and then writes down what you play, on top of
 what is there, at the song's own tempo, and Tidy puts it on the grid. A small rhythm box keeps you company, from a steady kick, snare and hi-hat to a rhumba, with
