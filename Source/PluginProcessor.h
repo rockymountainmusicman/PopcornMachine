@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/Popper.h"
+#include "dsp/RhythmBox.h"
 #include "Song.h"
 
 // The Popcorn Machine: a granular keyboard synthesizer without samples. The engine is dsp/Popper.h and the instruments are worked out in
@@ -46,6 +47,11 @@ public:
     void playRoll (bool start) { rollWanted = start; }
     bool isRollPlaying() const { return rollWanted.load(); }
     void playFrom (double beat) { rollFrom = juce::jmax (0.0, beat); rollMoved = true; }    // where it starts, and where it goes on when it is playing
+    void record();                                                  // one bar counted in, then everything you play goes into the song until it stops
+    bool isRecording() const { return recordWanted.load() || recording.load(); }
+    std::vector<popcorn::Note> getTake() const { const juce::ScopedLock sl (songLock); return take; }       // what has been recorded so far
+    int getRecordedVersion() const { return recordedVersion.load(); }                                       // the song version that a recording made
+    std::atomic<int> beat { 0 }; std::atomic<float> beatLevel { 0.7f }, beatSwing { 0.0f }; std::atomic<bool> click { true };   // the rhythm box, and the click while recording
     double startsFrom() const { return rollFrom.load(); }
     double rollPosition() const { return rollAt.load(); }           // in quarter notes
     popcorn::Song getSong() const { const juce::ScopedLock sl (songLock); return song; }
@@ -72,6 +78,15 @@ private:
     popcorn::Song song { popcorn::Song::moonlightSonata() }; juce::CriticalSection songLock; std::atomic<int> songVersion { 0 };       // never touched by the audio thread
     std::shared_ptr<const popcorn::Performance> roll { std::make_shared<const popcorn::Performance> (song) }, nextRoll; bool nextRollNew = false;     // nextRoll changes hands under handLock
     std::atomic<bool> rollWanted { false }, rollMoved { false }; std::atomic<double> rollFrom { 0 }, rollAt { 0 };
+
+    // recording: the audio thread writes down what is played, the background thread makes notes of it
+    struct Played { double beat; juce::uint8 bytes[3]; }; juce::AbstractFifo playedFifo { 4096 }; std::array<Played, 4096> played {};
+    std::atomic<bool> recordWanted { false }, recording { false }, recordDone { false }; std::atomic<double> countIn { 4 }, recordEnd { 0 }, recordFrom { 0 }; std::atomic<int> recordedVersion { -1 };
+    std::vector<popcorn::Note> take; std::vector<popcorn::Song::Extra> takeExtras;             // under songLock
+    void writeDown(); void keepTake(); void capture (const juce::MidiBuffer&, double beat, double perSample);
+    popcorn::RhythmBox box; struct Hit { int when; popcorn::Drum drum; float touch; }; std::array<Hit, 64> hits {}; int numHits = 0; void strike (double from, double to, double at, double perSample);
+    juce::MidiBuffer mine;
+
     bool rolling = false; double rollBeat = 0; size_t rollNext = 0, rollTempo = 0; std::array<bool, 128> rollHolds {};
     double fs = 48000; std::atomic<bool> panic { false };
     std::array<std::atomic<int>, 2> ready { { { -1 }, { -1 } } };   // which keyboard is with the audio thread

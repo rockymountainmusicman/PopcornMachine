@@ -7,7 +7,9 @@ The standalone app plays from any MIDI keyboard, and the Windows one offers ASIO
 
 The player piano plays any MIDI file on whatever keyboard you have set up. Press MIDI (or drop a file on the window) to see its paper roll: drag notes to move
 or stretch them, double-click to add or remove one, set how hard they are struck, and save the song as a MIDI file for your DAW. Tracks, tempos and drums in the
-file are kept, but the drums are not played on the piano. The song is saved with your session. It comes with the opening of Beethoven's Moonlight Sonata.
+file are kept, but the drums are not played on the piano. Record counts one bar and then writes down what you play, on top of
+what is there, at the song's own tempo, and Tidy puts it on the grid. A small rhythm box keeps you company, from a steady kick, snare and hi-hat to a rhumba, with
+a Swing control. The beat is for playing along and is not written into the MIDI file. The song is saved with your session. It comes with the opening of Beethoven's Moonlight Sonata.
 
 ![The Popcorn Machine](docs/PopcornMachine.png)
 
