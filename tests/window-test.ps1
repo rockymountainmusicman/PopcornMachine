@@ -39,5 +39,6 @@ Drag ($b.Ri-9) ($b.B-9) 1500 1500; $g = Say grip
 Check "grip stays inside" (Inside $g); Check "grip still grows the window" ($g.Ri -ge $b.Ri)
 Drag ($g.Ri-9) ($g.B-9) (-300) (-300); $s = Say smaller; Check "grip shrinks it" ($s.Ri -lt $g.Ri)
 Drag ($s.Ri-2) ([int](($s.T+$s.B)/2)) 1500 0; $e = Say edge; Check "edge stays inside" (Inside $e)
+Drag ([int](($e.L+$e.Ri)/2)) ($e.B-2) 0 (-250); $u = Say up; Drag ([int](($u.L+$u.Ri)/2)) ($u.B-2) 0 900; $d = Say bottom; Check "bottom edge stays inside" (Inside $d)
 $p.CloseMainWindow() | Out-Null; Start-Sleep 3; Check "closes" $p.HasExited; if (-not $p.HasExited) { $p.Kill() }
 exit $fails
