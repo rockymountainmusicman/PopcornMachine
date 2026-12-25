@@ -66,6 +66,10 @@ if(WIN32)
     target_compile_definitions(PopcornMachine PUBLIC JUCE_ASIO=1)
 endif()
 
+# the standalone program's own window: maximize button, and a corner grip that stops at the screen's edges
+target_sources(PopcornMachine_Standalone PRIVATE Source/StandaloneApp.cpp)
+target_compile_definitions(PopcornMachine_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+
 target_link_libraries(PopcornMachine
     PRIVATE
         juce::juce_audio_utils
