@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(PopcornMachine VERSION 0.2.1 LANGUAGES C CXX)
+project(PopcornMachine VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,6 +37,9 @@ target_sources(PopcornMachine PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
+    Source/SongView.cpp
+    Source/SongView.h
+    Source/Song.h
     Source/UserPresets.h
     Source/Fonts.h
     Source/Emblem.h
@@ -72,7 +75,7 @@ add_test(NAME PopcornDspTest COMMAND PopcornDspTest)
 #   cmake --build build --target PluginTest, then run it with a folder to draw into (on Linux without a screen: xvfb-run)
 juce_add_console_app(PluginTest PRODUCT_NAME "PluginTest")
 set_target_properties(PluginTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
-target_sources(PluginTest PRIVATE tests/PluginTest.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+target_sources(PluginTest PRIVATE tests/PluginTest.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/SongView.cpp)
 target_include_directories(PluginTest PRIVATE Source)
 target_compile_definitions(PluginTest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(PluginTest PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)

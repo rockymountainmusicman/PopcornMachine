@@ -2,7 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/Popper.h"
-#include "dsp/Roll.h"
+#include "Song.h"
 
 // The Popcorn Machine: a granular keyboard synthesizer without samples. The engine is dsp/Popper.h and the instruments are worked out in
 // dsp/Keyboards.h. A background thread works out a newly chosen keyboard and hands it to the audio thread, which never waits.
@@ -42,8 +42,15 @@ public:
     void chooseKeyboard (int slot, int which);                      // from the panel: the first keyboard brings its usual sway and drive along
     bool isReady() const { return ready[0].load() == wanted (0) && ready[1].load() == wanted (1); }
 
-    void playRoll (bool start) { rollWanted = start; }              // the player piano
+    // the player piano
+    void playRoll (bool start) { rollWanted = start; }
     bool isRollPlaying() const { return rollWanted.load(); }
+    void playFrom (double beat) { rollFrom = juce::jmax (0.0, beat); rollMoved = true; }    // where it starts, and where it goes on when it is playing
+    double startsFrom() const { return rollFrom.load(); }
+    double rollPosition() const { return rollAt.load(); }           // in quarter notes
+    popcorn::Song getSong() const { const juce::ScopedLock sl (songLock); return song; }
+    int getSongVersion() const { return songVersion.load(); }
+    void setSong (popcorn::Song, bool isNew);                       // isNew: another song, so stop and begin at the beginning
 
     juce::MidiKeyboardState keys;
     bool nextPop (popcorn::Pop&);                                   // for the picture, on the message thread
@@ -54,11 +61,18 @@ private:
     popcorn::Settings read();
     void event (const juce::MidiMessage&);
     void turnRoll (juce::MidiBuffer&, int samples);
+    void letGo (juce::MidiBuffer&);
+    void findPlace (juce::MidiBuffer&, double beat);
 
     std::array<std::atomic<float>*, 2> choice {};
     std::vector<std::atomic<float>*> knobs;
     popcorn::Popper popper;
-    const std::vector<popcorn::RollEvent> roll { popcorn::moonlight() }; std::atomic<bool> rollWanted { false }; bool rolling = false; double rollBeat = 0; size_t rollNext = 0; juce::MidiBuffer both;
+    juce::MidiBuffer both;
+
+    popcorn::Song song { popcorn::Song::moonlightSonata() }; juce::CriticalSection songLock; std::atomic<int> songVersion { 0 };       // never touched by the audio thread
+    std::shared_ptr<const popcorn::Performance> roll { std::make_shared<const popcorn::Performance> (song) }, nextRoll; bool nextRollNew = false;     // nextRoll changes hands under handLock
+    std::atomic<bool> rollWanted { false }, rollMoved { false }; std::atomic<double> rollFrom { 0 }, rollAt { 0 };
+    bool rolling = false; double rollBeat = 0; size_t rollNext = 0, rollTempo = 0; std::array<bool, 128> rollHolds {};
     double fs = 48000; std::atomic<bool> panic { false };
     std::array<std::atomic<int>, 2> ready { { { -1 }, { -1 } } };   // which keyboard is with the audio thread
 

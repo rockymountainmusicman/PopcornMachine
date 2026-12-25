@@ -41,6 +41,8 @@ struct UserPresets
     {
         juce::MemoryBlock state;
         p.getStateInformation (state);
+        if (auto sound = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize()))    // a preset is a sound: the song stays out of it
+        { sound->removeAttribute ("song"); sound->removeAttribute ("songName"); state.reset(); juce::AudioProcessor::copyXmlToBinary (*sound, state); }
         juce::XmlElement root ("UFXPRESET");
         root.setAttribute ("plugin", plugin);
         root.setAttribute ("version", 1);

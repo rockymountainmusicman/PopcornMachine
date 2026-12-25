@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "UserPresets.h"
+#include "SongView.h"
 
 // The face of The Popcorn Machine: the lobby of a 1930s picture house. In the middle stands the machine, and every kernel that jumps
 // in its glass case is a grain of sound that was just thrown. All drawn in code.
@@ -20,6 +21,7 @@ struct Look final : public juce::LookAndFeel_V4
     explicit Look (const Fonts&);
     juce::Font getComboBoxFont (juce::ComboBox&) override               { return Fonts::of (fonts.label, 16.5f); }
     juce::Font getTextButtonFont (juce::TextButton&, int) override      { return Fonts::of (fonts.label, 16.0f); }
+    juce::Font getLabelFont (juce::Label&) override                     { return Fonts::of (fonts.label, 16.0f); }
     juce::Font getPopupMenuFont() override                              { return Fonts::of (fonts.label, 17.0f); }
     const Fonts& fonts;
 };
@@ -62,7 +64,7 @@ public:
 };
 }
 
-class PopcornEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class PopcornEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit PopcornEditor (PopcornProcessor&);
@@ -70,6 +72,10 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void step (float seconds);                                      // moves the picture on (the timer does this, and the tests)
+    void showSong (bool shown, bool tall = false);                  // the paper roll, in front of the machine
+    popcorn::SongView& getSongView() { return roll; }
+    bool isInterestedInFileDrag (const juce::StringArray& f) override { return f.size() == 1 && popcorn::SongView::isMidi (f[0]); }
+    void filesDropped (const juce::StringArray& f, int, int) override { if (isInterestedInFileDrag (f)) { showSong (true, rollTall); roll.openFile (juce::File (f[0])); } }
     static constexpr int baseW = 1100, baseH = 768;
 
 private:
@@ -88,7 +94,8 @@ private:
     std::unique_ptr<ufx::PresetBar> presets;
     popcorn::Machine machine;
     juce::OwnedArray<popcorn::Knob> knobs;
-    juce::TextButton player { "Play Moonlight" };
+    juce::TextButton player { "Play" }, midiFile { "MIDI" };
+    popcorn::SongView roll { processor, fonts }; bool rollTall = false;
     juce::ComboBox boards[2], pattern, harmony, timing, motion;
     popcorn::Keys keys;
     std::vector<std::unique_ptr<SA>> attachments; std::vector<std::unique_ptr<CA>> boxAttachments;

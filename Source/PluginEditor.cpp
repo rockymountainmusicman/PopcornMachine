@@ -182,7 +182,10 @@ PopcornEditor::PopcornEditor (PopcornProcessor& p) : AudioProcessorEditor (&p), 
     list (timing, "timing", "Timing", "Free lets the kernels pop on their own. The others lock them to the song's tempo");
     list (motion, "motion", "Motion", "The Whirly Bird's mono tremolo, the Rhodeo's stereo tremolo that pans from side to side, or a chorus");
 
-    player.setTooltip ("The player piano: the opening of Beethoven's Moonlight Sonata, on whatever you have set up. Turn the knobs while it plays");
+    player.setTooltip ("The player piano plays the song on whatever you have set up. Turn the knobs while it plays. It comes with Beethoven's Moonlight Sonata");
+    midiFile.setTooltip ("The song's paper roll: open a MIDI file, change its notes and save it. You can also drop a MIDI file on the window");
+    midiFile.onClick = [this] { showSong (! roll.isVisible()); }; content.addAndMakeVisible (midiFile);
+    roll.onClose = [this] { showSong (false); }; roll.onHeight = [this] { showSong (true, ! rollTall); }; content.addChildComponent (roll);
     player.setClickingTogglesState (false); player.onClick = [this] { processor.playRoll (! processor.isRollPlaying()); step (0); }; content.addAndMakeVisible (player);
 
     auto percent = [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; };
@@ -221,7 +224,8 @@ void PopcornEditor::step (float dt)
     if (now[0] != shown[0] || now[1] != shown[1]) { for (int s = 0; s < 2; ++s) { shown[s] = now[s]; boards[s].setSelectedId (now[s] + 1, juce::dontSendNotification); } back.repaint(); }
     Pop p; while (processor.nextPop (p)) machine.add (p);
     machine.move (dt);
-    if (const juce::String words = processor.isRollPlaying() ? "Stop" : "Play Moonlight"; player.getButtonText() != words) player.setButtonText (words);
+    if (const juce::String words = processor.isRollPlaying() ? "Stop" : "Play"; player.getButtonText() != words) player.setButtonText (words);
+    if (roll.isVisible()) roll.move();
     const bool still = (int) get ("motion") == 0; for (auto* k : knobs) if (k->getName() == "Speed" || k->getName() == "Depth") { const float a = still ? 0.45f : 1.0f; if (! juce::approximatelyEqual (k->getAlpha(), a)) k->setAlpha (a); }
 }
 
@@ -269,12 +273,17 @@ void PopcornEditor::paintBack (juce::Graphics& g)
     sign (g, { 14, 358, (float) baseW - 28, 128 }, redDark, 90); sign (g, { 14, 496, 512, 128 }, teal.darker (0.35f), 91); sign (g, { 536, 496, (float) baseW - 550, 128 }, teal.darker (0.35f), 92);
     g.setColour (cream); g.setFont (Fonts::of (fonts.title, 14.5f));
     auto tag = [&] (const char* t, const juce::Component& c) { g.drawText (t, juce::Rectangle<int> (c.getX(), c.getY() - 16, c.getWidth(), 16).toFloat(), juce::Justification::centredLeft, false); };
-    tag ("Pattern", pattern); tag ("Notes", harmony); g.drawText ("Timing", juce::Rectangle<int> (timing.getX(), timing.getY() - 16, 100, 16), juce::Justification::centredLeft, false); tag ("Motion", motion); tag ("Player Piano", player);
+    tag ("Pattern", pattern); tag ("Notes", harmony); g.drawText ("Timing", juce::Rectangle<int> (timing.getX(), timing.getY() - 16, 100, 16), juce::Justification::centredLeft, false); tag ("Motion", motion); g.drawText ("Player Piano", juce::Rectangle<int> (player.getX(), player.getY() - 16, 118, 16), juce::Justification::centredLeft, false);
 
     // the key bed
     const auto k = keys.getBounds().toFloat(); g.setColour (ink); g.fillRoundedRectangle (k.expanded (8, 7), 6); g.setColour (red); g.fillRect (k.getX(), k.getY() - 4, k.getWidth(), 4.0f);
     g.setColour (cream); g.fillPath (emblem, emblem.getTransformToScaleToFit ({ 1022, 646, 44, 44 }, true));
     g.setFont (Fonts::of (fonts.title, 16)); g.drawText ("Umberfield", 994, 694, 100, 20, juce::Justification::centred, false); g.setFont (Fonts::of (fonts.caps, 13)); g.drawText ("Audio", 994, 713, 100, 16, juce::Justification::centred, false);
+}
+
+void PopcornEditor::showSong (bool shown, bool tall)
+{
+    rollTall = tall; roll.setTall (tall); roll.setBounds (14, 82, baseW - 28, tall ? 546 : 272); roll.setVisible (shown); if (shown) { roll.toFront (false); roll.move(); }
 }
 
 void PopcornEditor::resized()
@@ -283,7 +292,7 @@ void PopcornEditor::resized()
     presets->setBounds (560, 16, baseW - 580, 29);
     machine.setBounds (340, 106, baseW - 680, 236);
     boards[0].setBounds (32, 128, 264, 29); boards[1].setBounds (baseW - 296, 128, 264, 29);
-    pattern.setBounds (30, 385, 136, 26); harmony.setBounds (30, 437, 136, 26); timing.setBounds (176, 385, 118, 26); player.setBounds (176, 437, 118, 26);
+    pattern.setBounds (30, 385, 136, 26); harmony.setBounds (30, 437, 136, 26); timing.setBounds (176, 385, 118, 26); player.setBounds (176, 437, 57, 26); midiFile.setBounds (237, 437, 57, 26);
     const float top[8] { 362, 474, 562, 650, 738, 826, 914, 1010 }; for (int i = 0; i < 8; ++i) knobs[i]->placeAt (top[i], i == 0 ? 405.0f : 406.0f);
     const float keysRow[5] { 72, 170, 268, 366, 464 }; for (int i = 0; i < 5; ++i) knobs[8 + i]->placeAt (keysRow[i], 544);
     motion.setBounds (554, 536, 124, 26);

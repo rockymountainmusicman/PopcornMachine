@@ -5,12 +5,16 @@ wave: a tine in front of a pickup, or a reed beside a charged plate. A keyboard 
 to wait for. By Umberfield Audio. VST3 and standalone for Windows, Mac and Linux, and AU for the Mac.
 The standalone app plays from any MIDI keyboard, and the Windows one offers ASIO: both are under Options > Audio/MIDI Settings.
 
+The player piano plays any MIDI file on whatever keyboard you have set up. Press MIDI (or drop a file on the window) to see its paper roll: drag notes to move
+or stretch them, double-click to add or remove one, set how hard they are struck, and save the song as a MIDI file for your DAW. Tracks, tempos and drums in the
+file are kept, but the drums are not played on the piano. The song is saved with your session. It comes with the opening of Beethoven's Moonlight Sonata.
+
 ![The Popcorn Machine](docs/PopcornMachine.png)
 
 - **Toss** at 0 plays the instrument itself. Turned up, the sound breaks into kernels that are thrown to other moments, pitches and places.
 - **Pattern** says how they fly, **Notes** where they land, and **Timing** locks them to the song's tempo.
 - **Blend** goes from the first keyboard to the second. Kernels then come from both.
-- **Play Moonlight** is a player piano: the opening of the Moonlight Sonata, on whatever is set up, with the keys moving.
+- **Player Piano**: Play starts and stops the song, with the keys moving. MIDI opens its paper roll.
 - **Motion** has a mono tremolo, a stereo tremolo and a chorus. The mod wheel deepens it. The pitch wheel bends two semitones, and the
   sustain pedal works.
 

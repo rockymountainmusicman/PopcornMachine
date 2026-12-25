@@ -79,6 +79,7 @@ void PopcornProcessor::run()
     std::array<int, 2> made { ready[0].load(), ready[1].load() };
     while (! threadShouldExit())
     {
+        { std::shared_ptr<const Performance> old; const juce::SpinLock::ScopedLockType sl (handLock); if (! nextRollNew) std::swap (old, nextRoll); }
         for (int s = 0; s < 2; ++s)
         {
             const auto q = (size_t) s; std::shared_ptr<const Rack> old, fresh;
@@ -124,23 +125,53 @@ void PopcornProcessor::event (const juce::MidiMessage& m)
 }
 
 // The player piano presses the same keys you do, so they move on the panel too.
+void PopcornProcessor::setSong (Song fresh, bool isNew)
+{
+    if (isNew) { rollWanted = false; rollFrom = 0; rollAt = 0; }
+    std::shared_ptr<const Performance> made = std::make_shared<const Performance> (fresh);
+    { const juce::ScopedLock sl (songLock); song = std::move (fresh); }
+    { const juce::SpinLock::ScopedLockType sl (handLock); std::swap (nextRoll, made); nextRollNew = true; }     // whatever was there is freed out here
+    ++songVersion;
+}
+
+void PopcornProcessor::letGo (juce::MidiBuffer& out)
+{
+    using M = juce::MidiMessage;
+    out.addEvent (M::controllerEvent (1, 64, 0), 0); out.addEvent (M::pitchWheel (1, 8192), 0); out.addEvent (M::controllerEvent (1, 1, 0), 0);
+    for (int k = 0; k < 128; ++k) if (std::exchange (rollHolds[(size_t) k], false)) out.addEvent (M::noteOff (1, k), 0);
+}
+
+void PopcornProcessor::findPlace (juce::MidiBuffer& out, double beat)
+{
+    const auto& e = roll->events; rollBeat = beat; rollTempo = 0; rollNext = 0; const juce::MidiMessage *pedal = nullptr, *bend = nullptr, *wheel = nullptr;
+    for (; rollNext < e.size() && e[rollNext].beat < beat; ++rollNext) { const auto& m = e[rollNext].message; if (m.isPitchWheel()) bend = &m; else if (m.isControllerOfType (64)) pedal = &m; else if (m.isController()) wheel = &m; }
+    for (auto* m : { pedal, bend, wheel }) if (m != nullptr) out.addEvent (*m, 0);
+}
+
 void PopcornProcessor::turnRoll (juce::MidiBuffer& out, int samples)
 {
-    using M = juce::MidiMessage; const bool want = rollWanted.load();
-    if (want && ! rolling) { rolling = true; rollBeat = -0.3; rollNext = 0; }
-    if (! want && rolling)
-    {
-        rolling = false; out.addEvent (M::controllerEvent (1, 64, 0), 0);
-        for (size_t i = 0; i < rollNext; ++i) if (roll[i].key >= 0 && roll[i].touch > 0 && keys.isNoteOn (1, roll[i].key)) out.addEvent (M::noteOff (1, roll[i].key), 0);
-    }
+    bool edited = false;
+    if (const juce::SpinLock::ScopedTryLockType sl (handLock); sl.isLocked() && nextRollNew) { std::swap (roll, nextRoll); nextRollNew = false; edited = true; }
+    const bool want = rollWanted.load(), moved = rollMoved.exchange (false);
+    if (want && ! rolling) { rolling = true; const double from = rollFrom.load(); findPlace (out, from > 0 ? from : -0.3); }
+    else if (! want && rolling) { rolling = false; letGo (out); }
+    else if (rolling && (moved || edited)) { letGo (out); findPlace (out, moved ? rollFrom.load() : rollBeat); }
     if (! rolling) return;
-    const double perSample = rollTempo (rollBeat) / 60 / fs, end = rollBeat + samples * perSample;
-    for (; rollNext < roll.size() && roll[rollNext].beat < end; ++rollNext)
+
+    const auto& e = roll->events; const auto& t = roll->tempos;
+    for (double at = 0;;)
     {
-        const auto& e = roll[rollNext]; const int when = juce::jlimit (0, samples - 1, (int) ((e.beat - rollBeat) / perSample));
-        out.addEvent (e.key < 0 ? M::controllerEvent (1, 64, e.touch > 0 ? 127 : 0) : e.touch > 0 ? M::noteOn (1, e.key, e.touch) : M::noteOff (1, e.key), when);
+        while (rollTempo + 1 < t.size() && t[rollTempo + 1].beat <= rollBeat) ++rollTempo;
+        const double perSample = t[rollTempo].bpm / 60 / fs, whole = rollBeat + (samples - at) * perSample; const bool change = rollTempo + 1 < t.size() && t[rollTempo + 1].beat < whole;
+        const double end = change ? t[rollTempo + 1].beat : whole;
+        for (; rollNext < e.size() && e[rollNext].beat < end; ++rollNext)
+        {
+            const auto& m = e[rollNext].message; if (m.isNoteOnOrOff()) { auto& holds = rollHolds[(size_t) m.getNoteNumber()]; if (m.isNoteOff() && ! holds) continue; holds = m.isNoteOn(); }
+            out.addEvent (m, juce::jlimit (0, samples - 1, (int) (at + (e[rollNext].beat - rollBeat) / perSample)));
+        }
+        at += (end - rollBeat) / perSample; rollBeat = end; if (! change) break;
     }
-    rollBeat = end; if (rollBeat > rollEnd) { rolling = false; rollWanted = false; }
+    rollAt = juce::jmax (0.0, rollBeat); if (rollBeat > roll->end) { rolling = false; rollWanted = false; rollFrom = 0; rollAt = 0; letGo (out); }
 }
 
 void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -217,6 +248,20 @@ void PopcornProcessor::chooseKeyboard (int slot, int which)
 }
 
 juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return new PopcornEditor (*this); }
-void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest) { if (auto xml = apvts.copyState().createXml()) copyXmlToBinary (*xml, dest); }
-void PopcornProcessor::setStateInformation (const void* data, int size) { if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (apvts.state.getType())) apvts.replaceState (juce::ValueTree::fromXml (*xml)); }
+void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest)
+{   // the song goes with the session. Saved presets leave it out (UserPresets.h)
+    if (auto xml = apvts.copyState().createXml()) { const auto now = getSong(); xml->setAttribute ("song", now.builtIn ? juce::String() : now.toText()); xml->setAttribute ("songName", now.name); copyXmlToBinary (*xml, dest); }
+}
+void PopcornProcessor::setStateInformation (const void* data, int size)
+{
+    auto xml = getXmlFromBinary (data, size); if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+    if (xml->hasAttribute ("song"))
+    {
+        Song s; const auto text = xml->getStringAttribute ("song");
+        if (text.isEmpty()) { if (! getSong().builtIn) setSong (Song::moonlightSonata(), true); }
+        else if (Song::fromText (text, xml->getStringAttribute ("songName"), s)) setSong (std::move (s), true);
+        xml->removeAttribute ("song"); xml->removeAttribute ("songName");
+    }
+    apvts.replaceState (juce::ValueTree::fromXml (*xml));
+}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PopcornProcessor(); }
