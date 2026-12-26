@@ -5,6 +5,7 @@
 #include "dsp/RhythmBox.h"
 #include "Song.h"
 #include "HostClock.h"
+#include "bookends/Bookends.h"
 
 // The Popcorn Machine: a granular keyboard synthesizer without samples. The engine is dsp/Popper.h and the instruments are worked out in
 // dsp/Keyboards.h. A background thread works out a newly chosen keyboard and hands it to the audio thread, which never waits.
@@ -36,6 +37,7 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    umberfield::Bookends bookends { *this, apvts, umberfield::Bookends::Place::behind };   // the pedal's booster and Fetzer Valve, after the instrument
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     int getNumPresets() const;

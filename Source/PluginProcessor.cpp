@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "bookends/BookendsStrip.h"
 
 using namespace popcorn;
 
@@ -46,7 +47,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PopcornProcessor::createLayo
 }
 
 PopcornProcessor::PopcornProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), juce::Thread ("Popcorn"), apvts (*this, nullptr, "STATE", createLayout())
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), juce::Thread ("Popcorn"), apvts (*this, nullptr, "STATE", umberfield::Bookends::with (createLayout()))
 {
     choice = { apvts.getRawParameterValue ("first"), apvts.getRawParameterValue ("second") };
     for (auto* s : order) knobs.push_back (apvts.getRawParameterValue (s));
@@ -62,6 +63,7 @@ bool PopcornProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void PopcornProcessor::prepareToPlay (double rate, int)
 {
+    bookends.prepare (rate);
     stopThread (4000);
     const bool sameRate = juce::exactlyEqual (rate, fs) && ready[0] >= 0;
     fs = rate; popper.prepare (rate); box.prepare (rate); both.ensureSize (4096); mine.ensureSize (4096); heard.ensureSize (4096); forgetKeys();
@@ -275,6 +277,7 @@ void PopcornProcessor::keepTake()
 
 void PopcornProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    const auto bookended = bookends.around (buffer);
     juce::ScopedNoDenormals noDenormals;
     const int total = buffer.getNumSamples(), outs = buffer.getNumChannels(); if (outs == 0 || total == 0) return;
     buffer.clear();
@@ -351,13 +354,14 @@ void PopcornProcessor::chooseKeyboard (int slot, int which)
     setTo (apvts, "motion", (float) k.motion); setTo (apvts, "speed", k.speed); setTo (apvts, "depth", k.depth * 100); setTo (apvts, "drive", k.drive * 100); setTo (apvts, "release", k.release * 1000);
 }
 
-juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return new PopcornEditor (*this); }
+juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return umberfield::withBookends (new PopcornEditor (*this), apvts); }
 void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest)
 {   // the song goes with the session. Saved presets leave it out (UserPresets.h)
     if (auto xml = apvts.copyState().createXml()) { const auto now = getSong(); xml->setAttribute ("song", now.builtIn ? juce::String() : now.toText()); xml->setAttribute ("songName", now.name); xml->setAttribute ("songDemo", now.demo); xml->setAttribute ("songBeat", beat.load()); xml->setAttribute ("songBeatLevel", beatLevel.load()); xml->setAttribute ("songSwing", beatSwing.load()); xml->setAttribute ("songClick", click.load()); xml->setAttribute ("songSync", clock.on.load()); xml->setAttribute ("songScore", showScore.load()); if (now.written != nullptr) xml->setAttribute ("songWritten", score::packed (now)); copyXmlToBinary (*xml, dest); }
 }
 void PopcornProcessor::setStateInformation (const void* data, int size)
 {
+    bookends.off();   // songs from before Bookends open without it
     auto xml = getXmlFromBinary (data, size); if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
     if (! xml->hasAttribute ("song"))
     {   // a preset: Transpose stays where it is
