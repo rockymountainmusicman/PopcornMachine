@@ -23,6 +23,7 @@ public:
     void reset() override { panic = true; }
 
     juce::AudioProcessorEditor* createEditor() override;
+    class PopcornEditor* createPanel();                     // the instrument's own panel, without the Bookends strip
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "The Popcorn Machine"; }
     bool acceptsMidi() const override { return true; }

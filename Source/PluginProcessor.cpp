@@ -354,7 +354,8 @@ void PopcornProcessor::chooseKeyboard (int slot, int which)
     setTo (apvts, "motion", (float) k.motion); setTo (apvts, "speed", k.speed); setTo (apvts, "depth", k.depth * 100); setTo (apvts, "drive", k.drive * 100); setTo (apvts, "release", k.release * 1000);
 }
 
-juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return umberfield::withBookends (new PopcornEditor (*this), apvts); }
+PopcornEditor* PopcornProcessor::createPanel() { return new PopcornEditor (*this); }
+juce::AudioProcessorEditor* PopcornProcessor::createEditor() { return umberfield::withBookends (createPanel(), apvts); }
 void PopcornProcessor::getStateInformation (juce::MemoryBlock& dest)
 {   // the song goes with the session. Saved presets leave it out (UserPresets.h)
     if (auto xml = apvts.copyState().createXml()) { const auto now = getSong(); xml->setAttribute ("song", now.builtIn ? juce::String() : now.toText()); xml->setAttribute ("songName", now.name); xml->setAttribute ("songDemo", now.demo); xml->setAttribute ("songBeat", beat.load()); xml->setAttribute ("songBeatLevel", beatLevel.load()); xml->setAttribute ("songSwing", beatSwing.load()); xml->setAttribute ("songClick", click.load()); xml->setAttribute ("songSync", clock.on.load()); xml->setAttribute ("songScore", showScore.load()); if (now.written != nullptr) xml->setAttribute ("songWritten", score::packed (now)); copyXmlToBinary (*xml, dest); }
